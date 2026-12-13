@@ -17,6 +17,9 @@ The raw files are kept out of git; the built dataset is the artefact.
 import datetime
 import hashlib
 import os
+import time
+import io
+import zipfile
 import urllib.error
 import urllib.request
 
@@ -67,14 +70,34 @@ def latest_year():
     return year
 
 
+def download(req):
+    """Retry transient upstream errors; never publish an incomplete workbook."""
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                body = r.read()
+            with zipfile.ZipFile(io.BytesIO(body)) as workbook:
+                if "xl/workbook.xml" not in workbook.namelist():
+                    raise ValueError("Response is not an XLSX workbook")
+                if workbook.testzip() is not None:
+                    raise ValueError("Workbook CRC validation failed")
+            return body
+        except (OSError, urllib.error.URLError, zipfile.BadZipFile, ValueError) as exc:
+            if isinstance(exc, urllib.error.HTTPError) and exc.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            if attempt == 2:
+                raise
+            print("BKA download retry %d/2: %s" % (attempt + 1, type(exc).__name__))
+            time.sleep(5 * (2 ** attempt))
+
+
 def main():
     os.makedirs(RAW, exist_ok=True)
     year = latest_year()
     print("PKS edition %d%s" % (year, "" if year == PINNED_YEAR else " (newer than the pinned %d)" % PINNED_YEAR))
     for name, path in FILES:
         req = urllib.request.Request((BASE % year) + "/" + path, headers={"User-Agent": UA})
-        with urllib.request.urlopen(req, timeout=180) as r:
-            body = r.read()
+        body = download(req)
         with open(os.path.join(RAW, name), "wb") as f:
             f.write(body)
         print("%-22s %9d bytes  sha256 %s" % (name, len(body),
