@@ -3,7 +3,7 @@
  "source": {
   "name": "Eurostat, police-recorded offences by offence category (crim_off_cat)",
   "doi": "10.2908/CRIM_OFF_CAT",
-  "updated": "2026-04-29T11:00:00+0200",
+  "updated": "2026-11-25T23:00:00+0100",
   "licence": "Eurostat re-use policy, Commission Decision 2011/833/EU",
   "page": "https://ec.europa.eu/eurostat/databrowser/view/crim_off_cat/default/table",
   "metadata": "https://ec.europa.eu/eurostat/cache/metadata/en/crim_sims.htm"
